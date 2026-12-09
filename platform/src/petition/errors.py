@@ -6,7 +6,7 @@ that call sites may only specialize with values safe by construction
 Raising rather than returning is deliberate: it's the only way to signal failure 
 from deep helper functions that can't return a Response, which is also why those 
 failures became log-only warnings in the first place.
-return Response(...)` only works in the view method itself.
+`return Response(...)` only works in the view method itself.
 
 `default_code` stayed on each class. It isn't serialized -- the handler returns
 `detail` and nothing else -- but DRF attaches it to the `ErrorDetail` and it is

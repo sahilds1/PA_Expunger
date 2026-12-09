@@ -44,8 +44,10 @@ class PetitionAPIView(APIView):
             dispositions = set([charge.disposition for charge in context["charges"] if charge.disposition is not None])
             context["dispositions"] = ', '.join(dispositions)
         except KeyError as err:
-            # `err.args[0]` is the missing key, not the exception text -- a name
-            # from our own payload contract, so it is safe to show
+            # `err.args[0]` is normally the missing key -- a name from our own
+            # payload contract, so it is safe to show. It is not guaranteed to
+            # be: an unexpected KeyError (e.g. from a lookup inside nested
+            # client data) could carry an arbitrary value. Tracked in #87.
             logger.warning("Missing field %s in petition payload", err.args[0])
             raise MissingField(f"Missing required field: {err.args[0]}.")
 
@@ -130,11 +132,13 @@ class DocketParserAPIView(APIView):
                 if isinstance(petitionerFromRequest, dict):
                     # Drop keys with falsy values
                     petitioner = {key: value for key, value in petitionerFromRequest.items() if value}
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as err:
                 # Don't log the blob itself -- it is the petitioner's name, DOB
                 # and address. Position and length are enough to debug from.
                 logger.warning(
-                    "Could not decode petitioner JSON (%d bytes)", len(petitioner_json)
+                    "Could not decode petitioner JSON (%d bytes, error at position %d)",
+                    len(petitioner_json),
+                    err.pos,
                 )
                 raise MalformedRequest(
                     "The petitioner information sent with the upload wasn't valid."
