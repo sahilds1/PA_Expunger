@@ -13,6 +13,7 @@ import logging
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
+from rest_framework.views import set_rollback
 
 logger = logging.getLogger("django")
 
@@ -35,6 +36,14 @@ def exception_handler(exc, context):
     if response is None:
         # Full traceback to the log; nothing specific to the user.
         logger.exception("Unhandled exception in %s", context["view"].__class__.__name__)
+        # DRF's default handler calls set_rollback() for every exception it
+        # handles. Without this call, turning the crash into a Response hides it
+        # from Django, which would commit an ATOMIC_REQUESTS (or enclosing
+        # transaction.atomic) transaction instead of rolling it back. Nothing in
+        # this project uses either today, so it is a no-op for now; it keeps a
+        # later view that writes to the database from committing partial writes
+        # when it crashes.
+        set_rollback()
         return Response(
             {"detail": "Something went wrong on our end. Please try again."},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
